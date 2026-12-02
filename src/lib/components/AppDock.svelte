@@ -21,9 +21,9 @@
       hoverTimer = undefined;
     }
   }
-  function handleEnter(id: AppId) {
+  function handleEnter(id: AppId, delayFocus = false) {
     clearHoverTimer();
-    if (!smoothHover) {
+    if (!smoothHover && !delayFocus) {
       preview?.(id);
       return;
     }
@@ -32,7 +32,12 @@
       preview?.(id);
     }, 135);
   }
+  const isLivingRoom = () => document.documentElement.dataset.designAppearance === 'apple-tv-look';
   function handleFocus(id: AppId) {
+    if (isLivingRoom()) {
+      handleEnter(id, true);
+      return;
+    }
     clearHoverTimer();
     preview?.(id);
   }
@@ -47,7 +52,7 @@
   <div class={['app-track', { 'has-smooth-hover': smoothHover, 'is-grid': grid }]} use:slideIndicator={{ key: active }}>
     {#if smoothHover}<span class="app-indicator" aria-hidden="true"></span>{/if}
     {#each order as id (id)}
-      <button data-focus-key={id} class={`app-card ${className(id)}`} class:is-launching={launching === id} class:is-active={active === id} aria-busy={launching === id} onclick={() => handleClick(id)} onmouseenter={() => handleEnter(id)} onmouseleave={clearHoverTimer} onfocus={() => handleFocus(id)}>
+      <button data-focus-key={id} class={`app-card ${className(id)}`} class:is-launching={launching === id} class:is-active={active === id} aria-busy={launching === id} onclick={() => handleClick(id)} onmouseenter={() => handleEnter(id)} onmouseleave={clearHoverTimer} onfocus={() => handleFocus(id)} onblur={() => { if (isLivingRoom()) clearHoverTimer(); }}>
         {#if id === 'Custom'}
           <span class="plus-logo" aria-hidden="true">＋</span>
         {:else}

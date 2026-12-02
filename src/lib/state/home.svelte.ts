@@ -12,13 +12,6 @@ import type { SportsState } from './sports.svelte';
 import type { StremioState } from './stremio.svelte';
 import type { SteamState } from './steam.svelte';
 import type { YouTubeState } from './youtube.svelte';
-import nbaCover from '../../../src-tauri/resources/icons/sports-nba.png';
-import nflCover from '../../../src-tauri/resources/icons/sports-nfl.png';
-import mlbCover from '../../../src-tauri/resources/icons/sports-mlb.png';
-import nhlCover from '../../../src-tauri/resources/icons/sports-nhl.png';
-
-const leagueCovers: Record<string, string> = { NBA: nbaCover, NFL: nflCover, MLB: mlbCover, NHL: nhlCover };
-
 export interface HomeActions {
   launch: (id: AppId) => void;
   openItem: (item: ActivityItem) => void;
@@ -29,7 +22,6 @@ export interface HomeActions {
   openYouTubeItem: (id: string) => void;
   select: (item: MediaItem) => void;
   openPlayer: () => void;
-  watchLeague: (game: GameScore) => void;
 }
 
 export function createHome(options: {
@@ -87,10 +79,7 @@ export function createHome(options: {
   const heroSource = $derived(heroPick ? `pick:${heroPick.key}` : hoveredGame && previewLeague ? `pick:league:${previewLeague}:${hoveredGame.id}` : previewApp && (previewLeague || appHeroItems.length || spotifyHero.length || stremioHero.length || steamHero.length) ? `app:${previewApp}` : continueItems.length ? 'continue' : 'catalog');
   const heroSlides = $derived.by<HeroSlide[]>(() => {
     if (heroPick) return [heroPick];
-    if (previewLeague) {
-      if (hoveredGame && hoveredGame.league === previewLeague) return [leagueSlide(previewLeague, hoveredGame)];
-      return leagueGames.length ? leagueGames.map(game => leagueSlide(previewLeague, game)) : [leagueSlide(previewLeague)];
-    }
+    if (previewLeague) return [];
     if (previewApp) {
       const eyebrow = `FROM ${providerName(appProviders[previewApp]).toUpperCase()}`;
       if (appHeroItems.length) return appHeroItems.slice(0, 5).map(item => activitySlide(item, eyebrow));
@@ -281,29 +270,6 @@ export function createHome(options: {
       primaryLabel: 'Open video',
       primaryIcon: 'open',
       primary: () => { void actions.openYouTubeItem(item.id); },
-    };
-  }
-
-  function leagueSlide(league: string, game?: GameScore): HeroSlide {
-    const art = game ? sports.artworkFor(game.id) : '';
-    const loading = !game && leagueGamesLoading;
-    const failed = !game && !!sports.previewError;
-    const badge = game ? sports.badgeFor(game) : undefined;
-    const oddsChip = badge?.sides.length
-      ? [{ label: `${badge.label}: ${badge.sides.map(s => `${s.team.split(' ').pop()} ${s.value}`).join(' · ')}` }]
-      : [];
-    return {
-      key: game ? `league:${league}:${game.id}` : `league:${league}:${loading ? 'loading' : failed ? 'error' : 'empty'}`,
-      eyebrow: `FROM ${league}`,
-      title: game ? game.teams.map(team => team.name).join(' vs ') : loading || failed ? league : `No ${league} games right now`,
-      chips: [{ label: league }, ...(game ? [{ label: game.status }] : loading ? [{ label: 'Loading' }] : failed ? [] : [{ label: 'No games' }]), ...oddsChip],
-      description: game?.venue || (loading ? 'Looking up live and upcoming games.' : failed ? sports.previewError : 'There are no live or upcoming games listed for this league.'),
-      art: art || game?.leagueLogo || leagueCovers[league],
-      artShape: art ? undefined : 'square',
-      primaryLabel: game ? game.state === 'post' && !sportsScoresHidden() ? 'Final score' : 'Game details' : `Open ${league}`,
-      primaryIcon: 'open',
-      primary: () => { if (game) actions.watchLeague(game); else actions.launch(league as AppId); },
-      ...(game ? { detailsLabel: `Open ${league}`, details: () => { actions.launch(league as AppId); } } : {}),
     };
   }
 

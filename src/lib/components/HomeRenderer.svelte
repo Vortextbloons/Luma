@@ -97,7 +97,7 @@
   const visible = $derived(rows.filter(row => row.visible));
   const leading = $derived(visible[0]?.component === 'hero' ? visible[0] : null);
   const content = $derived((leading ? visible.slice(1) : visible).filter(row => {
-    if (row.component === 'hero') return Boolean(data.leagueHero) || data.heroSlides.length > 0;
+    if (row.component === 'hero') return Boolean(data.leagueHero) || (!data.previewLeague && data.heroSlides.length > 0);
     if (row.component === 'continue') return data.previewApp !== 'Steam' || data.steamGames.length > 0;
     if (row.component === 'popular' || row.component === 'featured') return !data.previewApp;
     return true;
@@ -137,7 +137,7 @@
       framed={!inset}
       {inset}
     />
-  {:else if data.heroSlides.length}
+  {:else if !data.previewLeague && data.heroSlides.length}
     <MovieHero slides={data.heroSlides} sourceKey={data.heroSource} {inset} />
   {/if}
 {/snippet}
@@ -230,12 +230,12 @@
 {/snippet}
 
 <div class="home-layout" {@attach preserveHomeFocus}>
-  {#if leading && (data.leagueHero || data.heroSlides.length)}
+  {#if leading && (data.leagueHero || (!data.previewLeague && data.heroSlides.length))}
     <div class="home-instance" data-home-instance={leading.id}>
       {@render registry[leading.component](false)}
     </div>
   {/if}
-  <div {@attach smoothHeight}><div class="resizing-content" class:columns={columns === 2}>
+  <div {@attach (smoothHover ? smoothHeight : undefined)}><div class="resizing-content" class:columns={columns === 2}>
     {#each content as row (row.id)}
       <div class="home-instance" data-home-instance={row.id} data-span={row.span}>
         {@render registry[row.component](true)}

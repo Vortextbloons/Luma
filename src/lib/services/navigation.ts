@@ -43,6 +43,7 @@ export function homeShortcut(event: KeyboardEvent) {
 }
 
 export function createNavigation(back: () => void, home: () => void, shortcut: () => string = () => 'Ctrl+W', sound: (name: 'move' | 'press' | 'volume') => void = () => {}) {
+  const sidebarReturn = new WeakMap<HTMLElement, HTMLElement>();
   let cached: HTMLElement[] | undefined;
   let cachedRoot: Element | Document | undefined;
   let observer: MutationObserver | undefined;
@@ -109,11 +110,28 @@ export function createNavigation(back: () => void, home: () => void, shortcut: (
       current.click();
       return;
     }
+    const sidebar = document.documentElement?.dataset.designAppearance === 'apple-tv-look'
+      ? candidates.find(el => el.matches?.('.nav-btn[aria-current="page"]'))
+      : undefined;
+    const inSidebar = sidebar && current.closest?.('.topbar');
+    if (sidebar && inSidebar && command === 'right') {
+      const previous = sidebarReturn.get(sidebar);
+      const content = candidates.find(el => el.closest?.('.view-content'));
+      if (previous && candidates.includes(previous)) focus(previous, true);
+      else if (content) focus(content, true);
+      return;
+    }
+    function enterSidebar() {
+      if (!sidebar) return;
+      sidebarReturn.set(sidebar, current);
+      focus(sidebar, true);
+    }
     const rail = current.closest?.('.sports-grid, .app-track');
     if (rail && !rail.classList?.contains('is-grid') && (command === 'left' || command === 'right')) {
       const row = candidates.filter(element => rail.contains(element));
       const next = row[row.indexOf(current) + (command === 'right' ? 1 : -1)];
       if (next) focus(next, true);
+      else if (command === 'left' && !inSidebar) enterSidebar();
       return;
     }
     const categories = current.closest?.('.settings-categories');
@@ -183,6 +201,7 @@ export function createNavigation(back: () => void, home: () => void, shortcut: (
     let score = Infinity;
     for (const el of candidates) {
       if (el === current) continue;
+      if (sidebar && !inSidebar && command === 'left' && el.closest?.('.topbar')) continue;
       if (content && !content.contains(el)) continue;
       const b = el.getBoundingClientRect();
       if (rail?.classList?.contains('is-grid') && !vertical && rail.contains(el) && Math.abs(a.y - b.y) > 4) continue;
@@ -195,6 +214,7 @@ export function createNavigation(back: () => void, home: () => void, shortcut: (
       if (primary * sign > 4 && distance < score) { best = el; score = distance; }
     }
     if (best) focus(best, true);
+    else if (sidebar && !inSidebar && command === 'left') enterSidebar();
     else if (content && command === 'left') focus(page?.querySelector<HTMLElement>('.settings-category.selected') ?? current, true);
   }
   function keydown(event: KeyboardEvent) {

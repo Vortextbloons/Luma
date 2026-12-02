@@ -3797,7 +3797,7 @@ const BUNDLED_PACKAGES: [BundledPackage; 2] = [
         }),
     },
     BundledPackage {
-        marker: ".bundled-apple-tv-look-v2",
+        marker: ".bundled-apple-tv-look-v3",
         manifest: include_str!(
             "../../../examples/plugins/com.luma.apple-tv-look/luma-extension.json"
         ),
@@ -7514,6 +7514,7 @@ mod tests {
             .as_ref()
             .expect("built-in appearance pack must apply");
         assert_eq!(appearance.id, "apple-tv-look");
+        assert_eq!(effective.config.home[1].component, "apps");
 
         let revision = store.read().unwrap().unwrap().revision;
         command_toggle_builtin(&store, "com.luma.apple-tv-look", revision, false).unwrap();

@@ -116,6 +116,9 @@ export function applyAppearance(appearance: Appearance, choice: string): string 
   if (signature !== appliedSignature) {
     appliedSignature = signature;
     paintTokens(resolved.tokens);
+    if (typeof document !== "undefined") {
+      document.documentElement.toggleAttribute("data-living-room", resolved.choice === "follow" && appearance.theme === "apple-tv-look");
+    }
     try {
       localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(appearance));
     } catch (_) {}

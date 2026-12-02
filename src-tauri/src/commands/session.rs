@@ -1,5 +1,5 @@
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 const STEP_UNITS: i32 = 12;
 const STEP_MINIMUM: i32 = 24;
@@ -81,7 +81,6 @@ fn track_with(
                 if let Some(window) = locate_window(pid, &name, title) {
                     if crate::viewing::enabled(&handle) {
                         if let Err(error) = crate::viewing::attach_native(&handle, platform::id(window), &name) {
-                            use tauri::Emitter;
                             let _ = handle.emit("viewing-error", error);
                         }
                     } else if let Some(bounds) = bounds { platform::place(window, bounds); }
@@ -90,7 +89,6 @@ fn track_with(
                 tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             }
             if crate::viewing::enabled(&handle) {
-                use tauri::Emitter;
                 let _ = handle.emit("viewing-error", format!("{name} did not expose a window for Multi Watch. Open it in windowed mode, then use Add open window."));
             }
         });
@@ -173,7 +171,6 @@ pub fn reuse(app: &AppHandle, name: &str) -> bool {
     };
     if crate::viewing::enabled(app) {
         if let Err(error) = crate::viewing::attach_native(app, platform::id(window), name) {
-            use tauri::Emitter;
             let _ = app.emit("viewing-error", error);
         }
     } else if let Some(bounds) = crate::tv::bounds(app) { platform::place(window, bounds); }
@@ -327,6 +324,7 @@ fn end_steam(window: Option<platform::Window>) {
 
 fn home_steam(app: &AppHandle, window: Option<platform::Window>) {
     end_steam(window);
+    let _ = app.emit("steam-session-ended", ());
     if platform::foreground_is_luma() {
         return;
     }
@@ -439,6 +437,7 @@ pub(crate) fn release(app: &AppHandle) -> Result<(), String> {
         .filter(|launched| launched.name == "Steam")
     {
         end_steam(locate(launched));
+        let _ = app.emit("steam-session-ended", ());
         return Ok(());
     }
     if let Some(launched) = launched.as_ref().filter(|launched| launched.web) {

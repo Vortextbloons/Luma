@@ -12,7 +12,7 @@ Luma's own Theme, Home layout, and widgets are built into the app under **Settin
 
 **Settings → Add-ons → Plugins** imports, previews, enables, disables, exports, and removes packages. AI access is a separate page under Add-ons. Saved versions and reset are under Appearance.
 
-Luma also ships built-in packages. They use the same manifest, contribution, ownership, preview, and disable path, but are installed from Luma's own code and can be switched on or off directly. Built-in packages cannot be removed. `com.luma.apple-tv-look` is an off-by-default declarative appearance pack.
+Luma also ships built-in packages. They use the same manifest, contribution, ownership, preview, and disable path, but are installed from Luma's own code and can be switched on or off directly. Built-in packages cannot be removed. `com.luma.apple-tv-look` is an off-by-default living-room preset. It applies a sidebar, a feature-first Home with apps above Continue Watching, and a shared focus treatment. The phone remote follows its styling when set to Follow TV.
 
 ## Package format
 

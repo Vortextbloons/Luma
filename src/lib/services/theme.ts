@@ -262,6 +262,7 @@ export function applyAppearance(appearance: AppearanceProfile | null | undefined
       if (typeof value === 'string') root.style.setProperty(name, value);
     }
   }
+  root.dataset.designAppearance = appearance?.id ?? '';
   root.dataset.designFont = appearance?.design.font ?? 'system';
   root.dataset.designNav = appearance?.design.nav ?? 'top';
   root.dataset.designSurface = appearance?.design.surface ?? 'solid';

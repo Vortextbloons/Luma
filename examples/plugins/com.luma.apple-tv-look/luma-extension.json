@@ -1,9 +1,9 @@
 {
   "id": "com.luma.apple-tv-look",
   "name": "Apple TV Look",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "apiVersion": 1,
-  "description": "A cinematic, frosted Apple TV-inspired look with sidebar navigation.",
+  "description": "A remote-first living room preset with a cinematic Home, pinned apps, and a dedicated sidebar.",
   "author": "Luma",
   "contributes": {
     "appearance": {
@@ -34,13 +34,26 @@
       "design": {
         "font": "apple",
         "nav": "sidebar",
-        "surface": "frosted",
+        "surface": "solid",
         "radius": "generous",
         "background": "plain",
-        "heroTitle": "spaced",
+        "heroTitle": "normal",
         "tiles": "neutral"
       }
+    },
+    "home": {
+      "order": [
+        "hero",
+        "apps",
+        "continue",
+        "popular",
+        "featured",
+        "recent",
+        "recentApps"
+      ]
     }
   },
-  "runtime": { "kind": "declarative" }
+  "runtime": {
+    "kind": "declarative"
+  }
 }

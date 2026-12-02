@@ -56,6 +56,23 @@ test('directional navigation follows the row and scrolls the focused tile into v
   assert.equal(c.clicks, 1);
 });
 
+test('the living-room sidebar returns to the exact shelf tile', () => {
+  const f = fixture();
+  f.document.documentElement = { dataset: { designAppearance: 'apple-tv-look' } };
+  const tab = f.button(0, 30), first = f.button(240, 400), next = f.button(390, 400);
+  const rail = { contains: el => el === first || el === next, classList: { contains: () => false } };
+  tab.matches = selector => selector === '.nav-btn[aria-current="page"]';
+  tab.closest = selector => selector === '.topbar' ? {} : null;
+  for (const tile of [first, next]) tile.closest = selector => selector === '.sports-grid, .app-track' ? rail : null;
+  next.focus();
+  f.navigation.dispatch('left');
+  assert.equal(f.document.activeElement, first);
+  f.navigation.dispatch('left');
+  assert.equal(f.document.activeElement, tab);
+  f.navigation.dispatch('right');
+  assert.equal(f.document.activeElement, first);
+});
+
 test('directional input scrolls the changelog and returns to Close at the top', () => {
   const f = fixture();
   const close = f.button(500, 0), reader = f.button(0, 100);

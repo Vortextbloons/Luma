@@ -28,11 +28,11 @@
 </script>
 
 <section id="continue-watching" class="content-row activity-row" aria-label={heading}>
-  <div class="row-heading">
-    <div><h2>{heading}</h2><p>{summary}</p></div>
-  </div>
-  <div class="activity-track is-cinematic">
-    {#if games.length}
+  {#if games.length}
+    <div class="row-heading">
+      <div><h2>{heading}</h2><p>{summary}</p></div>
+    </div>
+    <div class="activity-track is-cinematic">
       {#each games as game (game.id)}
         {@const badge = matchSportsBadge(game, badges)}
         <button data-focus-key={`league:${league}:${game.id}`} class="league-game" style:--team-color={game.teams[0]?.color || '#39374f'} onclick={() => watch(game)} aria-label={label(game)} onmouseenter={() => onpreview?.(game)} onmouseleave={() => onpreview?.(null)} onfocus={() => onpreview?.(game)} onblur={() => onpreview?.(null)}>
@@ -60,20 +60,19 @@
           </span>
         </button>
       {/each}
-    {:else if loading}
-      <EmptyState title={`Looking up ${league} games`} description="Scores refresh in a moment." />
-    {:else if error}
-      <EmptyState title={`${league} games could not load`} description={error}>
-        {#snippet actions()}<button class="btn btn-glass" onclick={retry}>Retry</button>{/snippet}
-      </EmptyState>
-    {:else}
-      <EmptyState title={`No ${league} games listed right now`} description="Open Sports to browse every league and what is on." />
-    {/if}
-  </div>
+    </div>
+  {:else if loading}
+    <EmptyState title={`Looking up ${league} games`} description="Scores refresh in a moment." />
+  {:else if error}
+    <EmptyState title={`${league} games could not load`} description={error}>
+      {#snippet actions()}<button class="btn btn-glass" onclick={retry}>Retry</button>{/snippet}
+    </EmptyState>
+  {:else}
+    <EmptyState title={`No ${league} games listed right now`} description="Open Sports to browse every league and what is on." />
+  {/if}
 </section>
 
 <style>
-  .activity-track > :global(.empty-state) { min-width: 0; }
   .league-game { min-width: 0; display: block; padding: 0; text-align: left; background: transparent; border-radius: calc(var(--card-radius) + 2px); transition: transform .18s; }
   .league-game:hover { transform: translateY(-2px); }
   .league-game:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; box-shadow: var(--focus-glow); transform: translateY(-3px); }

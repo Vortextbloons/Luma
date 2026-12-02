@@ -2,6 +2,22 @@
 
 Notable changes to Luma, newest first. Releases publish the matching section as the GitHub release notes and in-app update notes.
 
+## [1.1.0] - 2026-12-01
+
+### Added
+
+- **Apple TV Look living-room preset**: Reworked the built-in look with a feature-first Home layout, dedicated sidebar, consistent focus styling, and matching phone remote controls when Appearance is set to Follow TV.
+
+### Changed
+
+- **Faster startup and idle handling**: Start background integrations after the native launcher reports ready, and schedule idle/screensaver transitions around activity and visibility changes instead of polling every second.
+- **Sports browsing and previews**: Keep league previews focused on games in the selected league, improve empty and error states, and return focus to the active filter after choosing Show all games.
+
+### Fixed
+
+- Refresh Steam game data after ending a Steam session so Home reflects the latest state.
+- Return directional navigation from the Apple TV Look sidebar to the tile that opened it.
+
 ## [1.0.0] - 2026-11-27
 
 ### Core Changes

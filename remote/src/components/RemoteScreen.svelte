@@ -116,6 +116,30 @@
 </div>
 
 <style>
+  :global([data-living-room]) .nav-row :global(button) {
+    min-height: 48px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+
+  :global([data-living-room]) .pad-group :global(.pad) {
+    border-radius: 28px;
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    box-shadow: none;
+  }
+
+  :global([data-living-room]) .stage :global(.deck-key.deck-play) {
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: none;
+  }
+
+  :global([data-living-room]) .stage :global(button:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
   .remote-shell {
     --pad: clamp(190px, min(88vw, 46dvh), 380px);
     display: flex;

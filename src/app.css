@@ -480,3 +480,32 @@ html[data-design-nav="sidebar"] .view-content{min-height:100vh}
 html[data-design-nav="sidebar"] .hero{margin-top:0}
 html[data-design-nav="sidebar"] .hero-inner{padding-top:clamp(56px,7vh,96px)}
 @media(max-width:1080px){html[data-design-nav="sidebar"]{--nav-w:clamp(190px,20vw,240px)}}
+
+html[data-design-appearance="apple-tv-look"]{--nav-w:clamp(176px,16vw,252px);--card-radius:16px;--control-radius:14px}
+html[data-design-appearance="apple-tv-look"] .topbar{inset:0 auto 0 0;width:var(--nav-w);border:0;border-right:1px solid var(--line);border-radius:0;background:var(--bg-soft);backdrop-filter:none;box-shadow:none;overflow-y:auto}
+html[data-design-appearance="apple-tv-look"] .nav-btn.is-active{background:var(--surface-3);color:var(--text)}
+html[data-design-appearance="apple-tv-look"] .topbar .nav-search input{font-size:14px}
+html[data-design-appearance="apple-tv-look"] .header-menu{left:12px;width:calc(var(--nav-w) - 24px)}
+html[data-design-appearance="apple-tv-look"] .hero:not(.is-inset){height:clamp(270px,49vh,620px)}
+html[data-design-appearance="apple-tv-look"] .hero h1{font-size:clamp(32px,3.5vw,72px);letter-spacing:-.045em}
+html[data-design-appearance="apple-tv-look"] .hero-inner{padding-top:clamp(20px,3vh,38px)}
+html[data-design-appearance="apple-tv-look"] .app-shell.is-home .apps-row .app-track{grid-auto-columns:clamp(116px,12vw,216px)}
+html[data-design-appearance="apple-tv-look"] .view-content :is(.page-head h1,.section-heading h2,.row-heading h2){letter-spacing:-.035em}
+html[data-design-appearance="apple-tv-look"] .view-content .page-head{padding-top:clamp(16px,3vh,36px)}
+html[data-design-appearance="apple-tv-look"] :is(.view-content,.settings-page,.now-playing) :is(button,a,input,select):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+html[data-design-appearance="apple-tv-look"] .now-playing-layout{max-width:1400px;margin-inline:auto}
+html[data-design-appearance="apple-tv-look"] .now-playing-ambient{display:none}
+html[data-design-appearance="apple-tv-look"] dialog::backdrop{backdrop-filter:none}
+@media(prefers-reduced-motion:no-preference){
+  html[data-design-appearance="apple-tv-look"]:not([data-reduced-motion=true]) .app-card:focus-visible{transform:translateY(-3px)}
+}
+html[data-design-appearance="apple-tv-look"] .title-details{width:min(1040px,calc(100vw - 48px));max-width:none;padding:clamp(20px,3vw,40px)}
+html[data-design-appearance="apple-tv-look"] .title-details .btn-primary{margin-top:18px;min-height:52px}
+html[data-design-appearance="apple-tv-look"] .settings-page :is(.settings-category,.settings-section-tab){min-height:48px}
+html[data-design-appearance="apple-tv-look"] :is(.sports-toolbar,.music-now-actions,.page-head-actions) button{min-height:44px}
+html[data-design-appearance="apple-tv-look"] .now-playing-art{border-radius:var(--card-radius);box-shadow:none}
+@media(min-width:850px){
+  html[data-design-appearance="apple-tv-look"] .title-details[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:32px}
+  html[data-design-appearance="apple-tv-look"] .title-details .close-btn{position:absolute;right:16px;top:16px}
+  html[data-design-appearance="apple-tv-look"] .title-details-copy{padding:16px 18px 16px 0}
+}

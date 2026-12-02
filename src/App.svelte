@@ -97,7 +97,6 @@
       openYouTubeItem: id => void openYouTubeItem(id),
       select: item => select(item),
       openPlayer: () => openPlayer(),
-      watchLeague: game => void watchLeagueGame(game),
     },
   });
   let tab = $state('Home');
@@ -280,6 +279,34 @@
   $effect(() => {
     if (activity.error) message = activity.error;
   });
+  let saverCanOpen = $state(false);
+  const saverBlocked = $derived(saver.enabled && !saverOpen && (
+    !saverCanOpen || !launcherVisible || panel || details || remotePairing || stremioPairing ||
+    exitRequested || layoutPreview || ((playerOpen || tab === 'Music') ? !saver.player : tab !== 'Home')
+  ));
+  $effect(() => {
+    if (saverBlocked) return () => { lastInput = Date.now(); };
+  });
+  $effect(() => {
+    if (saverBlocked) return;
+    const idleAfter = !playerOpen && !idle ? 120_000 : Infinity;
+    const saverAfter = saver.enabled && !saverOpen ? saver.minutes * 60_000 : Infinity;
+    const next = Math.min(idleAfter, saverAfter);
+    if (!Number.isFinite(next)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function check() {
+      const elapsed = Date.now() - lastInput;
+      if (elapsed < next) {
+        timer = setTimeout(check, next - elapsed);
+        return;
+      }
+      if (elapsed >= idleAfter) idle = true;
+      if (elapsed >= saverAfter) saverOpen = true;
+    }
+    timer = setTimeout(check, Math.max(0, next - (Date.now() - lastInput)));
+    return () => clearTimeout(timer);
+  });
+
   onMount(() => {
     setSoundSettings(settings.interfaceSounds, settings.soundLevel);
     warmSound();
@@ -295,16 +322,14 @@
     const cleanup: (() => void)[] = [];
     function track(stop: () => void) { if (disposed) stop(); else cleanup.push(stop); }
     track(onAppVisible(visible => { launcherVisible = visible; }));
-    const idleCheck = setInterval(() => {
-      const elapsed = Date.now() - lastInput;
-      if (!playerOpen && elapsed > 120_000) idle = true;
-      if (!saver.enabled || saverOpen) return;
-      if (!document.hasFocus() || document.hidden || panel || details || remotePairing || stremioPairing || exitRequested || layoutPreview || document.querySelector('dialog[open]') || ((playerOpen || tab === 'Music') ? !saver.player : tab !== 'Home')) {
-        lastInput = Date.now();
-        return;
-      }
-      if (elapsed >= saver.minutes * 60_000) saverOpen = true;
-    }, 1000);
+    function updateIdleEnvironment() {
+      saverCanOpen = document.hasFocus() && !document.hidden && !document.querySelector('dialog[open]');
+    }
+    updateIdleEnvironment();
+    window.addEventListener('focus', updateIdleEnvironment);
+    window.addEventListener('blur', updateIdleEnvironment);
+    document.addEventListener('visibilitychange', updateIdleEnvironment);
+    document.addEventListener('toggle', updateIdleEnvironment, true);
     function wakeFromInput(event: Event) {
       if (event instanceof KeyboardEvent && (event.key.startsWith('Media') || event.key.startsWith('AudioVolume'))) return;
       if (!wake()) return;
@@ -316,7 +341,10 @@
     window.addEventListener('blur', wake);
     for (const event of ['click', 'wheel', 'keydown']) window.addEventListener(event, wakeFromInput, { capture: true, passive: false });
     track(() => {
-      clearInterval(idleCheck);
+      window.removeEventListener('focus', updateIdleEnvironment);
+      window.removeEventListener('blur', updateIdleEnvironment);
+      document.removeEventListener('visibilitychange', updateIdleEnvironment);
+      document.removeEventListener('toggle', updateIdleEnvironment, true);
       window.removeEventListener('pointermove', wake);
       window.removeEventListener('blur', wake);
       for (const event of ['click', 'wheel', 'keydown']) window.removeEventListener(event, wakeFromInput, true);
@@ -336,8 +364,9 @@
         track(stopMusic);
         track(await listen<boolean>('window-visibility', event => {
           setAppVisible(event.payload);
-          if (event.payload && !disposed) void steamState.refresh(true);
+          if (event.payload && !disposed) void steamState.refresh();
         }));
+        track(await listen('steam-session-ended', () => { if (!disposed) void steamState.refresh(true); }));
         track(await listen<string>('open-sports', async event => {
           if (disposed) return;
           navigate('Sports');
@@ -355,26 +384,24 @@
           previous = document.activeElement as HTMLElement;
           exitRequested = true;
         }));
-        const [stopActivity, stopSports, stopStremio, stopYouTube, stopPluginWidgets] = await Promise.all([
-          activity.start(),
-          sports.start(),
-          stremioState.start(),
-          youtube.start(),
-          pluginWidgets.start(),
-          invoke<Record<ExecutableAppId, string>>('app_paths').then(paths => { if (!disposed) settings.paths = paths; }).catch(error => { if (!disposed) message = String(error); }),
-        ]);
-        track(stopActivity);
-        track(stopSports);
-        track(stopStremio);
-        track(stopYouTube);
-        track(stopPluginWidgets);
+        await invoke<Record<ExecutableAppId, string>>('app_paths').then(paths => { if (!disposed) settings.paths = paths; }).catch(error => { if (!disposed) message = String(error); });
         if (disposed) return;
-        if (stremioState.error) message = stremioState.error;
         await getCurrentWindow().setFullscreen(settings.fullscreen);
         track(await getCurrentWindow().onResized(async () => { const value = await getCurrentWindow().isFullscreen(); if (value !== settings.fullscreen) settings.fullscreen = value; }));
-        if (!disposed) void hydrate();
       } catch (error) { message = String(error); }
       finally { if (disposed) cleanup.splice(0).forEach(stop => stop()); }
+    }
+    function startIntegrations() {
+      const report = (error: unknown) => { if (!disposed) message = String(error); };
+      void activity.start().then(track, report);
+      void sports.start().then(track, report);
+      void stremioState.start().then(stop => {
+        track(stop);
+        if (!disposed && stremioState.error) message = stremioState.error;
+      }, report);
+      void youtube.start().then(track, report);
+      void pluginWidgets.start().then(track, report);
+      void hydrate();
     }
     async function hydrate() {
       try {
@@ -401,7 +428,10 @@
             }).catch(() => {});
           } else void playStartupSound();
           navigation.focus(document.querySelector<HTMLElement>('#home-button') ?? undefined);
-          if (native) await invoke('launcher_ready');
+          if (native) {
+            try { await invoke('launcher_ready'); }
+            finally { if (!disposed) startIntegrations(); }
+          }
         }
       }
     }

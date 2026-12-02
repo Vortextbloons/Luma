@@ -279,9 +279,7 @@
       onartworkerror={() => { if (featuredGame) sports.clearArtwork(featuredGame.id); }}
     />
   {:else}
-    <PageHeader flush eyebrow={filter === 'All' || filter === 'Your teams' ? 'GAME DAY, TOGETHER' : filter}
-      title={filter === 'Your teams' ? 'Your teams play here' : filter === 'All' || error || scoreError ? filter === 'All' ? 'Sports' : filter : `No ${filter} games right now`}
-      description={error || scoreError ? 'Browse leagues or retry to refresh games.' : filter === 'Your teams' ? (favorites.length ? 'None of your teams have a live or upcoming game right now.' : 'Choose your teams to find their matchups here.') : filter === 'All' ? 'Your teams. Every matchup. One place.' : 'There are no live or upcoming games listed for this league.'} />
+    <PageHeader flush title="Sports" />
   {/if}
 
   <div class="sports-toolbar">
@@ -306,14 +304,14 @@
     </section>
   {/if}
   {#if error || scoreError}<p class="sports-feedback" role="status">{error || scoreError}</p>{/if}
-  {#if !native}<EmptyState variant="panel" title="Open Luma on your PC" description="Live sports are available in the desktop app." />
-  {:else if !listing && loading}<EmptyState variant="panel" role="status" title="Getting ready for game time" description="Loading live and upcoming matchups…" />
-  {:else if !listing || (!visible.length && (error || scoreError))}<EmptyState variant="panel" title="Games could not load" description={error || scoreError}>
+  {#if !native}<EmptyState title="Open Luma on your PC" description="Live sports are available in the desktop app." />
+  {:else if !listing && loading}<EmptyState role="status" title="Getting ready for game time" description="Loading live and upcoming matchups…" />
+  {:else if !listing || (!visible.length && (error || scoreError))}<EmptyState title="Games could not load" description={error || scoreError}>
     {#snippet actions()}<button class="btn btn-glass" onclick={() => { void load(true); void refreshScores(true); }}>Retry</button>{/snippet}
   </EmptyState>
-  {:else if !visible.length}<EmptyState variant="panel" title={filter === 'Your teams' ? 'Your teams play here' : `No ${filter === 'All' ? '' : filter + ' '}games listed right now`} description={filter === 'Your teams' ? favorites.length ? 'None of your teams have a listed game right now.' : 'Choose your teams to find their matchups here.' : 'Choose another league or refresh for the latest games.'}>
+  {:else if !visible.length}<EmptyState title={filter === 'Your teams' ? 'Your teams play here' : `No ${filter === 'All' ? '' : filter + ' '}games listed right now`} description={filter === 'Your teams' ? favorites.length ? 'None of your teams have a listed game right now.' : 'Choose your teams to find their matchups here.' : 'Choose another league or refresh for the latest games.'}>
     {#snippet actions()}
-      <button class="btn btn-glass" onclick={() => setFilter('All')}>Show all games</button>
+      {#if filter !== 'All'}<button class="btn btn-glass" onclick={() => { setFilter('All'); void tick().then(() => document.querySelector<HTMLElement>('.sports-filters button[aria-pressed="true"]')?.focus()); }}>Show all games</button>{/if}
       {#if filter === 'Your teams'} <button class="btn btn-glass" onclick={(event) => manageTeams(event.currentTarget)}>Manage teams</button>{/if}
     {/snippet}
   </EmptyState>
