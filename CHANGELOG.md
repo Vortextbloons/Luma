@@ -2,6 +2,16 @@
 
 Notable changes to Luma, newest first. Releases publish the matching section as the GitHub release notes and in-app update notes.
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- **Display Box Spotify library controls**: In paired mode, the Display Box Music tab now plays through the Spotify account linked on the PC, with playback, seek, shuffle, repeat, and volume controls, viewable queue, playing albums, playlists, and artists, and adding tracks to the queue. Library actions require starting Spotify playback on this PC and a single unambiguous Spotify Connect match for it; ambiguous or missing devices report why instead of controlling the wrong device. The frame's own Spotify sign-in still covers browsing and favorites, and standalone playback keeps the frame's selected engine.
+
+### Changed
+
+- **League preview hero and states**: Opening a sports league from Home now shows a league hero even while games are loading and when none are scheduled or the schedule fails to load, with loading, empty, and error states and an open-league action in matching styles. The league games row keeps its heading and cinematic track layout in those states.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added
