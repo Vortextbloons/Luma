@@ -314,6 +314,13 @@ impl AppState {
     pub(crate) fn app_order(&self) -> &[String] {
         &self.app_order
     }
+
+    pub(crate) fn set_music(
+        &mut self,
+        playback: &crate::integrations::spotify::models::PlaybackState,
+    ) {
+        self.music = MusicState::from_playback(playback);
+    }
 }
 
 fn valid_token_value(value: &str) -> bool {
@@ -883,23 +890,29 @@ pub(crate) fn sync_music(
     app: &tauri::AppHandle,
     state: &crate::integrations::spotify::models::PlaybackState,
 ) {
-    let music = (state.player_available || state.title.is_some()).then(|| MusicState {
-        playing: state.playing,
-        title: state.title.clone().filter(|value| !value.trim().is_empty()),
-        artist: state
-            .artist
-            .clone()
-            .filter(|value| !value.trim().is_empty()),
-        has_artwork: state.artwork_url.is_some(),
-        position_ms: state.position_ms,
-        duration_ms: state.duration_ms,
-        updated_at: state.updated_at,
-        can_toggle: state.can_toggle,
-        can_skip_next: state.can_skip_next,
-        can_skip_previous: state.can_skip_previous,
-    });
-    app.state::<Remote>().publish_music(music);
+    app.state::<Remote>()
+        .publish_music(MusicState::from_playback(state));
     crate::extension_spike::playback_changed(app);
+}
+
+impl MusicState {
+    fn from_playback(state: &crate::integrations::spotify::models::PlaybackState) -> Option<Self> {
+        (state.player_available || state.title.is_some()).then(|| Self {
+            playing: state.playing,
+            title: state.title.clone().filter(|value| !value.trim().is_empty()),
+            artist: state
+                .artist
+                .clone()
+                .filter(|value| !value.trim().is_empty()),
+            has_artwork: state.artwork_url.is_some(),
+            position_ms: state.position_ms,
+            duration_ms: state.duration_ms,
+            updated_at: state.updated_at,
+            can_toggle: state.can_toggle,
+            can_skip_next: state.can_skip_next,
+            can_skip_previous: state.can_skip_previous,
+        })
+    }
 }
 
 pub(crate) fn fullscreen(app: &tauri::AppHandle) -> Result<(), String> {

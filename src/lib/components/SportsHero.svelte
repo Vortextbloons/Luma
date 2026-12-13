@@ -16,6 +16,7 @@
     league,
     title,
     subtitle,
+    tag,
     artwork = '',
     isLive = false,
     badge,
@@ -35,6 +36,7 @@
     league: string;
     title: string;
     subtitle: string;
+    tag?: string;
     artwork?: string;
     isLive?: boolean;
     badge?: SportsBadge;
@@ -62,7 +64,7 @@
       <div class="hero-copy-inner">
         <div class="game-tags">
           <span class="league">{league}</span>
-          <span class={{ 'live-badge': isLive }}>{isLive ? '● LIVE' : 'FEATURED MATCHUP'}</span>
+          <span class={{ 'live-badge': isLive }}>{tag || (isLive ? '● LIVE' : 'FEATURED MATCHUP')}</span>
           {#if badge}<span class="hero-odds-label">{badge.label}</span>{/if}
         </div>
         <h1>{title}</h1>

@@ -54,6 +54,14 @@ fn player_target(app: &tauri::AppHandle) -> PlayerTarget {
 }
 
 pub async fn control(app: &tauri::AppHandle, action: &str) -> Result<(), String> {
+    control_player(app, action, false).await
+}
+
+pub(crate) async fn control_display(app: &tauri::AppHandle, action: &str) -> Result<(), String> {
+    control_player(app, action, true).await
+}
+
+async fn control_player(app: &tauri::AppHandle, action: &str, display: bool) -> Result<(), String> {
     if !matches!(action, "toggle" | "previous" | "next") {
         return Err("Unknown playback command.".into());
     }
@@ -93,6 +101,7 @@ pub async fn control(app: &tauri::AppHandle, action: &str) -> Result<(), String>
             }
         }
         PlayerTarget::External => Err("Use this window's own playback controls.".into()),
+        PlayerTarget::Music if display => spotify::player::display_control(app, action, None).await,
         PlayerTarget::Music => music(app, action).await,
     }
 }

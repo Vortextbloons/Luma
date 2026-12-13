@@ -1,7 +1,9 @@
 use super::{
     api,
     auth::Auth,
-    models::{computer_name, parse_command, ConnectionState, Device, PlaybackState},
+    models::{
+        computer_name, parse_command, Command, ConnectionState, Device, PlaybackState, Queue,
+    },
     process, windows_media,
 };
 use std::{
@@ -16,6 +18,7 @@ use tauri::{Emitter, Manager};
 #[derive(Default)]
 pub struct Player {
     cache: Mutex<Option<PlaybackState>>,
+    connect_playback: Mutex<Option<PlaybackState>>,
     artwork: Mutex<Option<String>>,
     starting: AtomicBool,
     error: Mutex<Option<String>>,
@@ -143,6 +146,9 @@ pub async fn snapshot(app: &tauri::AppHandle, auth: &Auth) -> Result<PlaybackSta
     if auth.authenticated() {
         match api::playback(auth).await {
             Ok(api_state) => {
+                if let Ok(mut current) = app.state::<Player>().connect_playback.lock() {
+                    *current = Some(api_state.clone());
+                }
                 let preferred = app
                     .state::<Player>()
                     .preferred_device
@@ -439,6 +445,198 @@ fn is_local_pc(device: &Device) -> bool {
     !device.restricted
         && device.kind.eq_ignore_ascii_case("computer")
         && device.name.eq_ignore_ascii_case(&computer_name())
+}
+
+fn display_connect_state(app: &tauri::AppHandle) -> Option<PlaybackState> {
+    if !app.state::<Auth>().authenticated() {
+        return None;
+    }
+    app.state::<Player>()
+        .connect_playback
+        .lock()
+        .ok()
+        .and_then(|state| state.clone())
+}
+
+fn on_this_pc(state: &PlaybackState) -> bool {
+    state
+        .device_name
+        .as_deref()
+        .is_some_and(|name| name.eq_ignore_ascii_case(&computer_name()))
+}
+
+pub(crate) async fn display_snapshot(app: &tauri::AppHandle) -> PlaybackState {
+    let handle = app.clone();
+    let mut state = tauri::async_runtime::spawn_blocking(move || windows_media::snapshot(&handle))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default();
+    state.connected = app.state::<Auth>().authenticated();
+    if let Some(cached) = display_connect_state(app) {
+        if state.player_available && cached.title == state.title && cached.artist == state.artist {
+            if cached.player_available && !on_this_pc(&cached) {
+                return PlaybackState {
+                    connected: state.connected,
+                    ..Default::default()
+                };
+            }
+            if on_this_pc(&cached) {
+                state.track_id = cached.track_id;
+                state.volume = cached.volume;
+                state.shuffle = state.shuffle.or(cached.shuffle);
+                state.repeat = state.repeat.or(cached.repeat);
+            }
+        }
+    }
+    state
+}
+
+async fn display_device(auth: &Auth) -> Result<Device, String> {
+    if !auth.authenticated() {
+        return Err("Connect Spotify in Luma Settings on your PC to use this control.".into());
+    }
+    select_display_device(api::devices(auth).await?)
+}
+
+fn select_display_device(devices: Vec<Device>) -> Result<Device, String> {
+    let mut devices = devices.into_iter().filter(|device| {
+        is_local_pc(device) && device.id.as_deref().is_some_and(|id| !id.is_empty())
+    });
+    let device = devices
+        .next()
+        .ok_or("Open Spotify on this PC and sign in to the account connected in Luma.")?;
+    if devices.next().is_some() {
+        return Err("More than one Spotify device matches this PC's name.".into());
+    }
+    Ok(device)
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn display_playback_requires_one_controllable_local_computer() {
+        let other = Device {
+            name: format!("{}-other", computer_name()),
+            kind: "Computer".into(),
+            active: true,
+            id: Some("other".into()),
+            ..Default::default()
+        };
+        let local = Device {
+            name: computer_name().to_ascii_lowercase(),
+            id: Some("local".into()),
+            active: false,
+            ..other.clone()
+        };
+        let restricted = Device {
+            restricted: true,
+            ..local.clone()
+        };
+        let phone = Device {
+            kind: "Smartphone".into(),
+            ..local.clone()
+        };
+
+        assert!(select_display_device(vec![other.clone(), restricted, phone]).is_err());
+        assert_eq!(
+            select_display_device(vec![other, local.clone()]).unwrap(),
+            local
+        );
+        assert!(select_display_device(vec![local.clone(), local]).is_err());
+    }
+}
+
+pub(crate) async fn display_queue(auth: &Auth) -> Result<Queue, String> {
+    if !display_device(auth).await?.active {
+        return Err("Start Spotify playback on this PC to see its queue.".into());
+    }
+    api::queue(auth).await
+}
+
+pub(crate) async fn display_control(
+    app: &tauri::AppHandle,
+    action: &str,
+    value: Option<&str>,
+) -> Result<(), String> {
+    if action == "open" {
+        return start(app.clone()).await;
+    }
+    let auth = app.state::<Auth>();
+    match action {
+        "item" | "enqueue" => {
+            let uri = value
+                .filter(|uri| {
+                    let Some((kind, id)) = uri
+                        .strip_prefix("spotify:")
+                        .and_then(|uri| uri.split_once(':'))
+                    else {
+                        return false;
+                    };
+                    id.len() == 22
+                        && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                        && (kind == "track"
+                            || (action == "item"
+                                && matches!(kind, "album" | "playlist" | "artist")))
+                })
+                .ok_or("Choose a valid Spotify item.")?;
+            let device = display_device(&auth).await?;
+            let id = device
+                .id
+                .as_deref()
+                .ok_or("No Spotify device on this PC is available.")?;
+            if action == "enqueue" {
+                api::add_to_queue(&auth, uri, id).await?;
+            } else {
+                if !device.active {
+                    api::transfer(&auth, id).await?;
+                    tokio::time::sleep(Duration::from_millis(350)).await;
+                }
+                api::play(&auth, uri, Some(id), None).await?;
+            }
+        }
+        "volume" => {
+            let level = value
+                .and_then(|value| value.parse::<u8>().ok())
+                .filter(|level| *level <= 100)
+                .ok_or("Choose a volume from 0 to 100.")?;
+            let device = display_device(&auth).await?;
+            api::volume_device(&auth, level, device.id.as_deref()).await?;
+        }
+        _ => {
+            let command = parse_command(action, value)?;
+            if matches!(command, Command::Seek(position) if position > i32::MAX as u64) {
+                return Err("Choose a valid Spotify playback position.".into());
+            }
+            let using_another_device = display_connect_state(app)
+                .is_some_and(|state| state.player_available && !on_this_pc(&state));
+            if !using_another_device {
+                let handle = app.clone();
+                let local = command.clone();
+                let result = tauri::async_runtime::spawn_blocking(move || {
+                    windows_media::control(&handle, local)
+                })
+                .await
+                .map_err(|error| error.to_string())?;
+                match result {
+                    Ok(()) => {
+                        refresh_later(app.clone());
+                        return Ok(());
+                    }
+                    Err(error) if !matches!(command, Command::Shuffle(_) | Command::Repeat(_)) => {
+                        return Err(error)
+                    }
+                    Err(_) => {}
+                }
+            }
+            let device = display_device(&auth).await?;
+            api::control_device(&auth, command, device.id.as_deref()).await?;
+        }
+    }
+    refresh_later(app.clone());
+    Ok(())
 }
 
 fn pc_device(devices: &[Device]) -> Option<&Device> {

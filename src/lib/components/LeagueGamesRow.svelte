@@ -28,10 +28,10 @@
 </script>
 
 <section id="continue-watching" class="content-row activity-row" aria-label={heading}>
+  <div class="row-heading">
+    <div><h2>{heading}</h2><p>{summary}</p></div>
+  </div>
   {#if games.length}
-    <div class="row-heading">
-      <div><h2>{heading}</h2><p>{summary}</p></div>
-    </div>
     <div class="activity-track is-cinematic">
       {#each games as game (game.id)}
         {@const badge = matchSportsBadge(game, badges)}
@@ -61,14 +61,21 @@
         </button>
       {/each}
     </div>
-  {:else if loading}
-    <EmptyState title={`Looking up ${league} games`} description="Scores refresh in a moment." />
-  {:else if error}
-    <EmptyState title={`${league} games could not load`} description={error}>
-      {#snippet actions()}<button class="btn btn-glass" onclick={retry}>Retry</button>{/snippet}
-    </EmptyState>
   {:else}
-    <EmptyState title={`No ${league} games listed right now`} description="Open Sports to browse every league and what is on." />
+    <div class="activity-track is-cinematic league-empty-track">
+      <div class="league-empty-ghost" aria-hidden="true"></div>
+      <div class="league-empty-overlay">
+        {#if loading}
+          <EmptyState title={`Looking up ${league} games`} description="Scores refresh in a moment." />
+        {:else if error}
+          <EmptyState title={`${league} games could not load`} description={error}>
+            {#snippet actions()}<button class="btn btn-glass" onclick={retry}>Retry</button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState title={`No ${league} games listed right now`} description="Open Sports to browse every league and what is on." />
+        {/if}
+      </div>
+    </div>
   {/if}
 </section>
 
@@ -91,4 +98,8 @@
   .league-odds-bar { display: block; height: 2px; border-radius: 99px; background: #ffffff1c; overflow: hidden; }
   .league-odds-fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
   .league-team-score { flex: none; font-size: clamp(15px, 1vw, 19px); font-variant-numeric: tabular-nums; }
+  .league-empty-track { position: relative; }
+  .league-empty-ghost { aspect-ratio: 16 / 9; }
+  .league-empty-overlay { position: absolute; inset: var(--track-pad); display: flex; align-items: center; }
+  .league-empty-overlay :global(.empty-state) { width: 100%; max-width: none; height: 100%; }
 </style>

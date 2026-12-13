@@ -109,9 +109,12 @@ test('sports app previews show the league games instead of unrelated Continue Wa
   props.data.previewApp = 'MLB';
   props.data.previewLeague = 'MLB';
   props.data.leagueGamesLoading = false;
-  assert.match(render(HomeRenderer, { props }).body, /No MLB games listed right now/);
-  assert.doesNotMatch(render(HomeRenderer, { props }).body, /data-home-instance="hero"|activity-track is-cinematic/);
-  assert.doesNotMatch(render(HomeRenderer, { props }).body, /Boston Celtics|Nothing in progress/);
+  const empty = render(HomeRenderer, { props }).body;
+  assert.match(empty, /No MLB games right now/);
+  assert.match(empty, /No MLB games listed right now/);
+  assert.match(empty, /league-empty-track/);
+  assert.match(empty, /data-home-instance="hero"/);
+  assert.doesNotMatch(empty, /Boston Celtics|Nothing in progress/);
 });
 
 test('plugin cards use a stable host section with pending and retry feedback', () => {

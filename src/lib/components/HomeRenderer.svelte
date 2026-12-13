@@ -97,7 +97,7 @@
   const visible = $derived(rows.filter(row => row.visible));
   const leading = $derived(visible[0]?.component === 'hero' ? visible[0] : null);
   const content = $derived((leading ? visible.slice(1) : visible).filter(row => {
-    if (row.component === 'hero') return Boolean(data.leagueHero) || (!data.previewLeague && data.heroSlides.length > 0);
+    if (row.component === 'hero') return Boolean(data.leagueHero) || Boolean(data.previewLeague) || data.heroSlides.length > 0;
     if (row.component === 'continue') return data.previewApp !== 'Steam' || data.steamGames.length > 0;
     if (row.component === 'popular' || row.component === 'featured') return !data.previewApp;
     return true;
@@ -134,6 +134,24 @@
       secondaryLabel={`Open ${heroGame.league}`}
       onsecondary={() => actions.launch(heroGame.league as AppId)}
       focusKeyPrefix={`league:${heroGame.league}:${heroGame.id}`}
+      framed={!inset}
+      {inset}
+    />
+  {:else if data.previewLeague}
+    {@const league = data.previewLeague as AppId}
+    {@const loading = data.leagueGamesLoading}
+    {@const failed = Boolean(data.leagueGamesError)}
+    <SportsHero
+      heroKey={`league-empty:${league}:${loading ? 'loading' : failed ? 'error' : 'empty'}`}
+      {league}
+      title={loading ? `Looking up ${league} games` : failed ? `${league} games could not load` : `No ${league} games right now`}
+      subtitle={loading ? 'Scores refresh in a moment.' : failed ? data.leagueGamesError ?? '' : 'Open Sports to browse every league and what is on.'}
+      tag={loading ? 'CHECKING SCHEDULE' : failed ? 'GAMES UNAVAILABLE' : 'SCHEDULE'}
+      teams={[]}
+      clock={loading ? 'Loading scores…' : failed ? 'Try again in a moment' : 'No games scheduled'}
+      primaryLabel={`Open ${league}`}
+      onprimary={() => actions.launch(league)}
+      focusKeyPrefix={`league-empty:${league}`}
       framed={!inset}
       {inset}
     />
@@ -230,7 +248,7 @@
 {/snippet}
 
 <div class="home-layout" {@attach preserveHomeFocus}>
-  {#if leading && (data.leagueHero || (!data.previewLeague && data.heroSlides.length))}
+  {#if leading && (data.leagueHero || data.previewLeague || data.heroSlides.length)}
     <div class="home-instance" data-home-instance={leading.id}>
       {@render registry[leading.component](false)}
     </div>

@@ -1,5 +1,6 @@
 use crate::{
     commands::{apps, media, youtube},
+    integrations::spotify::{auth::Auth, player},
     remote::{
         credentials,
         server::{self, NavigationCommand},
@@ -297,9 +298,13 @@ async fn state(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     authorized(&app, &headers)?;
-    let state = server::snapshot_live(&app).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut state = server::snapshot_live(&app).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut spotify = player::display_snapshot(&app).await;
+    let has_artwork = spotify.artwork_url.is_some();
+    state.set_music(&spotify);
+    spotify.artwork_url = None;
     let mut response =
-        Json(serde_json::json!({"pcName": pc_name(), "connected": true, "state": state}))
+        Json(serde_json::json!({"pcName": pc_name(), "connected": true, "state": state, "spotify": spotify, "spotifyHasArtwork": has_artwork}))
             .into_response();
     response
         .headers_mut()
@@ -311,7 +316,11 @@ async fn state(
 struct Command {
     command: String,
 }
-async fn perform(app: &tauri::AppHandle, command: &str) -> Option<Result<(), String>> {
+async fn perform(
+    app: &tauri::AppHandle,
+    command: &str,
+    display: bool,
+) -> Option<Result<(), String>> {
     let music = crate::remote::pointer::is_music(command);
     if !music && !["stop", "click", "fullscreen"].contains(&command) {
         if let Err(error) = server::wake(app).await {
@@ -333,6 +342,14 @@ async fn perform(app: &tauri::AppHandle, command: &str) -> Option<Result<(), Str
     if let Ok(nav) = serde_json::from_value::<NavigationCommand>(serde_json::json!(command)) {
         server::navigate(app, nav);
         return Some(Ok(()));
+    }
+    if display {
+        if music {
+            return Some(player::display_control(app, &command["music".len()..], None).await);
+        }
+        if matches!(command, "toggle" | "previous" | "next") {
+            return Some(media::control_display(app, command).await);
+        }
     }
     let result = match command {
         "stop" => server::stop(app),
@@ -358,19 +375,68 @@ async fn command(
     Json(request): Json<Command>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     authorized(&app, &headers)?;
-    let result = perform(&app, &request.command)
+    let result = perform(&app, &request.command, true)
         .await
         .ok_or(StatusCode::BAD_REQUEST)?;
     volume_feedback(&app, &request.command);
-    let state = if request.command == "fullscreen" {
+    let mut state = if request.command == "fullscreen" {
         server::snapshot_live(&app)
     } else {
         server::snapshot(&app)
     }
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if crate::remote::pointer::is_music(&request.command) {
+        state.set_music(&player::display_snapshot(&app).await);
+    }
     Ok(Json(match result {
         Ok(()) => serde_json::json!({"accepted": true, "state": state}),
         Err(error) => serde_json::json!({"error":error, "state": state}),
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DisplayMusicAction {
+    action: String,
+    value: Option<String>,
+}
+
+async fn display_music(
+    State(app): State<tauri::AppHandle>,
+    headers: HeaderMap,
+    Json(request): Json<DisplayMusicAction>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    authorized(&app, &headers)?;
+    Ok(Json(
+        match player::display_control(&app, &request.action, request.value.as_deref()).await {
+            Ok(()) => serde_json::json!({"accepted": true}),
+            Err(error) => serde_json::json!({"error": error}),
+        },
+    ))
+}
+
+async fn display_queue(
+    State(app): State<tauri::AppHandle>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    authorized(&app, &headers)?;
+    let auth = app.state::<Auth>();
+    Ok(Json(match player::display_queue(&auth).await {
+        Ok(queue) => {
+            let item = |track: crate::integrations::spotify::models::Track| {
+                serde_json::json!({
+                    "type": "track", "id": track.id, "uri": track.uri, "name": track.title,
+                    "artists": [{"name": track.artist}],
+                    "album": {"name": track.album, "images": [{"url": track.artwork_url}]},
+                    "duration_ms": track.duration_ms,
+                })
+            };
+            serde_json::json!({
+                "currently_playing": queue.currently_playing.map(item),
+                "queue": queue.items.into_iter().map(item).collect::<Vec<_>>(),
+            })
+        }
+        Err(error) => serde_json::json!({"error": error}),
     }))
 }
 async fn phone_page() -> Response {
@@ -671,7 +737,7 @@ async fn phone_command(
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     same_origin(&headers)?;
     phone_authorized(&app, &headers)?;
-    let result = perform(&app, &request.command)
+    let result = perform(&app, &request.command, false)
         .await
         .ok_or(StatusCode::BAD_REQUEST)?;
     volume_feedback(&app, &request.command);
@@ -757,7 +823,7 @@ async fn phone_socket(
                     let command = value.get("command").and_then(|command| command.as_str());
                     let response = match command {
                         Some(command) => {
-                            let result = perform(&app, command).await.unwrap_or_else(|| Err("Unknown remote command.".into()));
+                            let result = perform(&app, command, false).await.unwrap_or_else(|| Err("Unknown remote command.".into()));
                             volume_feedback(&app, command);
                             let state = if command == "fullscreen" {
                                 server::snapshot_live(&app)
@@ -998,6 +1064,8 @@ async fn start(app: &tauri::AppHandle) -> Result<(), String> {
         .route("/display/panels", get(phone_panels))
         .route("/display/panels/action", post(phone_panel_action))
         .route("/display/music/art", get(phone_music_art))
+        .route("/display/music", post(display_music))
+        .route("/display/music/queue", get(display_queue))
         .route("/apps", get(apps_list))
         .route("/apps/{command}/icon", get(app_icon))
         .layer(DefaultBodyLimit::max(4096))

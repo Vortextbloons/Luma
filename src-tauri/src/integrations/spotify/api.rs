@@ -449,71 +449,79 @@ pub async fn transfer(auth: &Auth, device_id: &str) -> Result<(), String> {
 }
 
 pub async fn control(auth: &Auth, command: Command) -> Result<(), String> {
-    match command {
-        Command::Toggle => {
-            let state = playback(auth).await?;
-            if state.playing {
-                request(auth, Method::PUT, "/me/player/pause", &[], None)
-                    .await
-                    .map(|_| ())
-            } else {
-                request(auth, Method::PUT, "/me/player/play", &[], None)
-                    .await
-                    .map(|_| ())
-            }
-        }
-        Command::Play => request(auth, Method::PUT, "/me/player/play", &[], None)
-            .await
-            .map(|_| ()),
-        Command::Pause => request(auth, Method::PUT, "/me/player/pause", &[], None)
-            .await
-            .map(|_| ()),
-        Command::Next => request(auth, Method::POST, "/me/player/next", &[], None)
-            .await
-            .map(|_| ()),
-        Command::Previous => request(auth, Method::POST, "/me/player/previous", &[], None)
-            .await
-            .map(|_| ()),
-        Command::Seek(position) => request(
-            auth,
-            Method::PUT,
-            "/me/player/seek",
-            &[("position_ms", position.to_string())],
-            None,
-        )
-        .await
-        .map(|_| ()),
-        Command::Shuffle(active) => request(
-            auth,
-            Method::PUT,
-            "/me/player/shuffle",
-            &[("state", active.to_string())],
-            None,
-        )
-        .await
-        .map(|_| ()),
-        Command::Repeat(mode) => request(
-            auth,
-            Method::PUT,
-            "/me/player/repeat",
-            &[("state", mode)],
-            None,
-        )
-        .await
-        .map(|_| ()),
-    }
+    control_device(auth, command, None).await
 }
 
-pub async fn volume(auth: &Auth, value: u8) -> Result<(), String> {
+pub(crate) async fn control_device(
+    auth: &Auth,
+    command: Command,
+    device_id: Option<&str>,
+) -> Result<(), String> {
+    let mut query = device_id
+        .map(|id| vec![("device_id", id.to_owned())])
+        .unwrap_or_default();
+    let (method, path) = match command {
+        Command::Toggle => {
+            let state = playback(auth).await?;
+            let playing = state.playing
+                && device_id.map_or(true, |id| state.device_id.as_deref() == Some(id));
+            (
+                Method::PUT,
+                if playing {
+                    "/me/player/pause"
+                } else {
+                    "/me/player/play"
+                },
+            )
+        }
+        Command::Play => (Method::PUT, "/me/player/play"),
+        Command::Pause => (Method::PUT, "/me/player/pause"),
+        Command::Next => (Method::POST, "/me/player/next"),
+        Command::Previous => (Method::POST, "/me/player/previous"),
+        Command::Seek(position) => {
+            query.push(("position_ms", position.to_string()));
+            (Method::PUT, "/me/player/seek")
+        }
+        Command::Shuffle(active) => {
+            query.push(("state", active.to_string()));
+            (Method::PUT, "/me/player/shuffle")
+        }
+        Command::Repeat(mode) => {
+            query.push(("state", mode));
+            (Method::PUT, "/me/player/repeat")
+        }
+    };
+    request(auth, method, path, &query, None).await.map(|_| ())
+}
+
+pub(crate) async fn add_to_queue(auth: &Auth, uri: &str, device_id: &str) -> Result<(), String> {
     request(
         auth,
-        Method::PUT,
-        "/me/player/volume",
-        &[("volume_percent", value.min(100).to_string())],
+        Method::POST,
+        "/me/player/queue",
+        &[("uri", uri.to_owned()), ("device_id", device_id.to_owned())],
         None,
     )
     .await
     .map(|_| ())
+}
+
+pub async fn volume(auth: &Auth, value: u8) -> Result<(), String> {
+    volume_device(auth, value, None).await
+}
+
+pub(crate) async fn volume_device(
+    auth: &Auth,
+    value: u8,
+    device_id: Option<&str>,
+) -> Result<(), String> {
+    let mut query = vec![("volume_percent", value.min(100).to_string())];
+    if let Some(id) = device_id {
+        query.push(("device_id", id.to_owned()));
+    }
+    request(auth, Method::PUT, "/me/player/volume", &query, None)
+        .await
+        .map(|_| ())
 }
 
 fn has_track(track: &Track) -> bool {
